@@ -62,6 +62,8 @@ set(SRC_FILES
     decimal_ir.cc
     decimal_type_util.cc
     decimal_xlarge.cc
+    dynamic_rule_manager.cc
+    dynamic_rule_stream_processor.cc
     engine.cc
     date_utils.cc
     encrypt_utils.cc
@@ -92,6 +94,7 @@ set(SRC_FILES
     llvm_generator.cc
     llvm_types.cc
     literal_holder.cc
+    multi_rule_optimizer.cc
     projector.cc
     regex_util.cc
     regex_functions_holder.cc

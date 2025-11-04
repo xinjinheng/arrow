@@ -197,6 +197,7 @@ if(ARROW_GANDIVA)
     set(GANDIVA_EXAMPLE_LINK_LIBS gandiva_static)
   endif()
   add_arrow_example(gandiva_example EXTRA_LINK_LIBS ${GANDIVA_EXAMPLE_LINK_LIBS})
+  add_arrow_example(gandiva_dynamic_rules_example EXTRA_LINK_LIBS ${GANDIVA_EXAMPLE_LINK_LIBS})
 endif()
 
 if(ARROW_FILESYSTEM)
