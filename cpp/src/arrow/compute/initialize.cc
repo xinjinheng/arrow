@@ -38,6 +38,7 @@ Status RegisterComputeKernels() {
   internal::RegisterScalarSetLookup(registry);
   internal::RegisterScalarStringAscii(registry);
   internal::RegisterScalarStringUtf8(registry);
+  internal::RegisterScalarMasking(registry);
   internal::RegisterScalarTemporalBinary(registry);
   internal::RegisterScalarTemporalUnary(registry);
   internal::RegisterScalarValidity(registry);
