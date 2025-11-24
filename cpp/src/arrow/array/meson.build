@@ -15,7 +15,7 @@
 # specific language governing permissions and limitations
 # under the License.
 
-array_tests = ['concatenate_test', 'diff_test']
+array_tests = ['concatenate_test', 'diff_test', 'versioned_data_test']
 foreach array_test : array_tests
     test_name = 'arrow-@0@'.format(array_test.replace('_', '-'))
     exc = executable(
@@ -51,5 +51,6 @@ install_headers(
         'statistics.h',
         'util.h',
         'validate.h',
+        'versioned_data.h',
     ],
 )

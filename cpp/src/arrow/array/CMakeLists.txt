@@ -18,6 +18,7 @@
 add_arrow_test(concatenate_test)
 add_arrow_test(data_test)
 add_arrow_test(diff_test)
+add_arrow_test(versioned_data_test)
 
 # Headers: top level
 arrow_install_all_headers("arrow/array")
