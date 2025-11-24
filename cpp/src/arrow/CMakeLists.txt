@@ -405,7 +405,8 @@ arrow_add_object_library(ARROW_ARRAY
                          array/diff.cc
                          array/statistics.cc
                          array/util.cc
-                         array/validate.cc)
+                         array/validate.cc
+                         array/versioned_data.cc)
 
 arrow_add_object_library(ARROW_IO
                          io/buffered.cc

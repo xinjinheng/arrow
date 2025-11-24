@@ -43,6 +43,7 @@ arrow_components = {
             'array/statistics.cc',
             'array/util.cc',
             'array/validate.cc',
+            'array/versioned_data.cc',
         ],
     },
     'arrow_compute': {
