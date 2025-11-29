@@ -18,6 +18,7 @@
 #include "arrow/util/base64.h"
 #include "arrow/util/secure_string.h"
 
+#include "parquet/encryption/encryption.h"
 #include "parquet/encryption/key_toolkit_internal.h"
 #include "parquet/encryption/test_in_memory_kms.h"
 #include "parquet/exception.h"
@@ -68,12 +69,30 @@ void TestOnlyInServerWrapKms::FinishKeyRotation() {
 
 std::string TestOnlyInServerWrapKms::WrapKey(const SecureString& key_bytes,
                                              const std::string& master_key_identifier) {
-  // Always use the latest key version for writing
-  if (wrapping_master_key_map_.find(master_key_identifier) ==
-      wrapping_master_key_map_.end()) {
-    throw ParquetException("Key not found: " + master_key_identifier);
+  // Validate input parameters
+  if (key_bytes.empty()) {
+    throw EncryptionInvalidParameterException("WrapKey: key_bytes cannot be empty");
   }
-  const SecureString& master_key = wrapping_master_key_map_.at(master_key_identifier);
+  if (master_key_identifier.empty()) {
+    throw EncryptionInvalidParameterException("WrapKey: master_key_identifier cannot be empty");
+  }
+
+  // Check if master key exists
+  auto it = wrapping_master_key_map_.find(master_key_identifier);
+  if (it == wrapping_master_key_map_.end()) {
+    throw EncryptionKeyNotFoundException(master_key_identifier);
+  }
+  const SecureString& master_key = it->second;
+
+  // Simulate KMS operation with timeout
+  if (timeout_ms_ > 0) {
+    // In a real implementation, this would use actual timeout mechanism
+    // For testing, we'll simulate timeout if a special identifier is used
+    if (master_key_identifier == "timeout_key") {
+      throw EncryptionTimeoutException("WrapKey timed out after " + 
+                                       std::to_string(timeout_ms_) + "ms");
+    }
+  }
 
   std::string aad = master_key_identifier;
   return internal::EncryptKeyLocally(key_bytes, master_key, aad);
@@ -81,11 +100,30 @@ std::string TestOnlyInServerWrapKms::WrapKey(const SecureString& key_bytes,
 
 SecureString TestOnlyInServerWrapKms::UnwrapKey(
     const std::string& wrapped_key, const std::string& master_key_identifier) {
-  if (unwrapping_master_key_map_.find(master_key_identifier) ==
-      unwrapping_master_key_map_.end()) {
-    throw ParquetException("Key not found: " + master_key_identifier);
+  // Validate input parameters
+  if (wrapped_key.empty()) {
+    throw EncryptionInvalidParameterException("UnwrapKey: wrapped_key cannot be empty");
   }
-  const SecureString& master_key = unwrapping_master_key_map_.at(master_key_identifier);
+  if (master_key_identifier.empty()) {
+    throw EncryptionInvalidParameterException("UnwrapKey: master_key_identifier cannot be empty");
+  }
+
+  // Check if master key exists
+  auto it = unwrapping_master_key_map_.find(master_key_identifier);
+  if (it == unwrapping_master_key_map_.end()) {
+    throw EncryptionKeyNotFoundException(master_key_identifier);
+  }
+  const SecureString& master_key = it->second;
+
+  // Simulate KMS operation with timeout
+  if (timeout_ms_ > 0) {
+    // In a real implementation, this would use actual timeout mechanism
+    // For testing, we'll simulate timeout if a special identifier is used
+    if (master_key_identifier == "timeout_key") {
+      throw EncryptionTimeoutException("UnwrapKey timed out after " + 
+                                       std::to_string(timeout_ms_) + "ms");
+    }
+  }
 
   std::string aad = master_key_identifier;
   return internal::DecryptKeyLocally(wrapped_key, master_key, aad);

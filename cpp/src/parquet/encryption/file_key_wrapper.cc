@@ -56,7 +56,7 @@ std::string FileKeyWrapper::GetEncryptionKeyMetadata(const SecureString& data_ke
                                                      bool is_footer_key,
                                                      std::string key_id_in_file) {
   if (kms_client_ == NULLPTR) {
-    throw ParquetException("No KMS client available. See previous errors.");
+    throw EncryptionInvalidParameterException("No KMS client available. See previous errors.");
   }
 
   std::string encoded_kek_id;

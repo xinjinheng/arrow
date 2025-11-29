@@ -39,7 +39,7 @@ KeyMetadata KeyMetadata::Parse(const std::string& key_metadata) {
   ObjectParser json_parser;
   ::arrow::Status status = json_parser.Parse(key_metadata);
   if (!status.ok()) {
-    throw ParquetException("Failed to parse key metadata " + key_metadata);
+    throw EncryptionInvalidDataException("Failed to parse key metadata " + key_metadata);
   }
 
   // 1. Extract "key material type", and make sure it is supported
@@ -47,7 +47,7 @@ KeyMetadata KeyMetadata::Parse(const std::string& key_metadata) {
   PARQUET_ASSIGN_OR_THROW(key_material_type,
                           json_parser.GetString(KeyMaterial::kKeyMaterialTypeField));
   if (key_material_type != KeyMaterial::kKeyMaterialType1) {
-    throw ParquetException("Wrong key material type: " + key_material_type + " vs " +
+    throw EncryptionInvalidDataException("Wrong key material type: " + key_material_type + " vs " +
                            KeyMaterial::kKeyMaterialType1);
   }
 

@@ -95,6 +95,105 @@ class PARQUET_EXPORT KeyAccessDeniedException : public ParquetException {
       : ParquetException(columnPath.c_str()) {}
 };
 
+// Encryption-specific exceptions
+class PARQUET_EXPORT EncryptionTimeoutException : public ParquetException {
+ public:
+  explicit EncryptionTimeoutException(const std::string& msg)
+      : ParquetException(msg) {}
+};
+
+class PARQUET_EXPORT EncryptionKeyNotFoundException : public ParquetException {
+ public:
+  explicit EncryptionKeyNotFoundException(const std::string& key_id)
+      : ParquetException("Encryption key not found: " + key_id) {}
+};
+
+class PARQUET_EXPORT EncryptionInvalidDataException : public ParquetException {
+ public:
+  explicit EncryptionInvalidDataException(const std::string& msg)
+      : ParquetException(msg) {}
+};
+
+class PARQUET_EXPORT EncryptionMemoryAllocationException : public ParquetException {
+ public:
+  explicit EncryptionMemoryAllocationException(const std::string& msg)
+      : ParquetException(msg) {}
+};
+
+class PARQUET_EXPORT EncryptionInvalidParameterException : public ParquetException { public: explicit EncryptionInvalidParameterException(const std::string& msg) : ParquetException(msg) {} }; class PARQUET_EXPORT EncryptionInvalidKeyException : public ParquetException { public: explicit EncryptionInvalidKeyException(const std::string& msg) : ParquetException(msg) {} }; class PARQUET_EXPORT EncryptionMetadataException : public ParquetException { public: explicit EncryptionMetadataException(const std::string& msg) : ParquetException(msg) {} };
+
+class PARQUET_EXPORT EncryptionInterruptedException : public ParquetException {
+ public:
+  explicit EncryptionInterruptedException(const std::string& msg)
+      : ParquetException(msg) {}
+};
+
+class PARQUET_EXPORT EncryptionAuthenticationException : public ParquetException {
+ public:
+  explicit EncryptionAuthenticationException(const std::string& msg)
+      : ParquetException(msg) {}
+};
+
+class PARQUET_EXPORT EncryptionAlgorithmNotSupportedException : public ParquetException {
+ public:
+  explicit EncryptionAlgorithmNotSupportedException(const std::string& alg)
+      : ParquetException("Encryption algorithm not supported: " + alg) {}
+};
+
+class PARQUET_EXPORT EncryptionKeyRotationException : public ParquetException {
+ public:
+  explicit EncryptionKeyRotationException(const std::string& msg)
+      : ParquetException(msg) {}
+};
+
+class PARQUET_EXPORT EncryptionKMSClientException : public ParquetException {
+ public:
+  explicit EncryptionKMSClientException(const std::string& msg)
+      : ParquetException(msg) {}
+};
+
+class PARQUET_EXPORT EncryptionKMSConnectionException : public ParquetException {
+ public:
+  explicit EncryptionKMSConnectionException(const std::string& msg)
+      : ParquetException(msg) {}
+};
+
+class PARQUET_EXPORT EncryptionKMSAuthorizationException : public ParquetException {
+ public:
+  explicit EncryptionKMSAuthorizationException(const std::string& msg)
+      : ParquetException(msg) {}
+};
+
+class PARQUET_EXPORT EncryptionMetadataException : public ParquetException {
+ public:
+  explicit EncryptionMetadataException(const std::string& msg)
+      : ParquetException(msg) {}
+};
+
+class PARQUET_EXPORT EncryptionCorruptedDataException : public ParquetException {
+ public:
+  explicit EncryptionCorruptedDataException(const std::string& msg)
+      : ParquetException(msg) {}
+};
+
+class PARQUET_EXPORT EncryptionBufferOverflowException : public ParquetException {
+ public:
+  explicit EncryptionBufferOverflowException(const std::string& msg)
+      : ParquetException(msg) {}
+};
+
+class PARQUET_EXPORT EncryptionNotInitializedException : public ParquetException {
+ public:
+  explicit EncryptionNotInitializedException(const std::string& msg)
+      : ParquetException(msg) {}
+};
+
+class PARQUET_EXPORT EncryptionInternalErrorException : public ParquetException {
+ public:
+  explicit EncryptionInternalErrorException(const std::string& msg)
+      : ParquetException(msg) {}
+};
+
 inline const uint8_t* str2bytes(const std::string& str) {
   if (str.empty()) return NULLPTR;
 

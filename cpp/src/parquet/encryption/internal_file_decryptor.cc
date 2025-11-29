@@ -74,19 +74,19 @@ const SecureString& InternalFileDecryptor::GetFooterKey() {
   // ignore footer key metadata if footer key is explicitly set via API
   if (footer_key_.empty()) {
     if (footer_key_metadata_.empty())
-      throw ParquetException("No footer key or key metadata");
+      throw EncryptionInvalidParameterException("No footer key or key metadata");
     if (properties_->key_retriever() == nullptr)
-      throw ParquetException("No footer key or key retriever");
+      throw EncryptionInvalidParameterException("No footer key or key retriever");
     try {
       footer_key_ = properties_->key_retriever()->GetKey(footer_key_metadata_);
     } catch (KeyAccessDeniedException& e) {
       std::stringstream ss;
       ss << "Footer key: access denied " << e.what() << "\n";
-      throw ParquetException(ss.str());
+      throw EncryptionAccessDeniedException(ss.str());
     }
   }
   if (footer_key_.empty()) {
-    throw ParquetException(
+    throw EncryptionInvalidDataException(
         "Footer key unavailable. Could not verify "
         "plaintext footer metadata");
   }
@@ -169,7 +169,7 @@ InternalFileDecryptor::GetColumnMetaDecryptorFactory(
     return [] { return nullptr; };
   }
   if (file_descryptor == nullptr) {
-    throw ParquetException("Column is noted as encrypted but no file decryptor");
+    throw EncryptionInvalidParameterException("Column is noted as encrypted but no file decryptor");
   }
   return file_descryptor->GetColumnDecryptorFactory(crypto_metadata, aad,
                                                     /*metadata=*/true);
@@ -184,7 +184,7 @@ InternalFileDecryptor::GetColumnDataDecryptorFactory(
     return [] { return nullptr; };
   }
   if (file_descryptor == nullptr) {
-    throw ParquetException("Column is noted as encrypted but no file decryptor");
+    throw EncryptionInvalidParameterException("Column is noted as encrypted but no file decryptor");
   }
   return file_descryptor->GetColumnDecryptorFactory(crypto_metadata, aad,
                                                     /*metadata=*/false);

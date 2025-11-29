@@ -54,7 +54,7 @@ LocalWrapKmsClient::LocalKeyWrap LocalWrapKmsClient::LocalKeyWrap::Parse(
   ObjectParser json_parser;
   auto status = json_parser.Parse(wrapped_key);
   if (!status.ok()) {
-    throw ParquetException("Failed to parse local key wrap json " + wrapped_key);
+    throw EncryptionInvalidDataException("Failed to parse local key wrap json " + wrapped_key);
   }
   PARQUET_ASSIGN_OR_THROW(const auto master_key_version,
                           json_parser.GetString(kLocalWrapKeyVersionField));
@@ -89,7 +89,7 @@ SecureString LocalWrapKmsClient::UnwrapKey(const std::string& wrapped_key,
   LocalKeyWrap key_wrap = LocalKeyWrap::Parse(wrapped_key);
   const std::string& master_key_version = key_wrap.master_key_version();
   if (kLocalWrapNoKeyVersion != master_key_version) {
-    throw ParquetException("Master key versions are not supported for local wrapping: " +
+    throw EncryptionInvalidParameterException("Master key versions are not supported for local wrapping: " +
                            master_key_version);
   }
   const std::string& encrypted_encoded_key = key_wrap.encrypted_encoded_key();
@@ -109,7 +109,7 @@ const SecureString& LocalWrapKmsClient::GetKeyFromServer(
   if (!internal::ValidateKeyLength(key_length_bits)) {
     std::ostringstream ss;
     ss << "Wrong master key length : " << key_length_bits;
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidKeyException(ss.str());
   }
   return master_key;
 }

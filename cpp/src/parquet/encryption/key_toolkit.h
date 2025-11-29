@@ -63,7 +63,7 @@ class PARQUET_EXPORT KeyToolkit {
 
   void RegisterKmsClientFactory(std::shared_ptr<KmsClientFactory> kms_client_factory) {
     if (kms_client_factory_ != NULLPTR) {
-      throw ParquetException("KMS client factory has already been registered.");
+      throw EncryptionInvalidParameterException("KMS client factory has already been registered.");
     }
     kms_client_factory_ = std::move(kms_client_factory);
   }

@@ -129,7 +129,7 @@ int InternalFileEncryptor::MapKeyLenToEncryptorArrayIndex(int32_t key_len) const
     return 1;
   else if (key_len == 32)
     return 2;
-  throw ParquetException("encryption key must be 16, 24 or 32 bytes in length");
+  throw EncryptionInvalidKeyException("encryption key must be 16, 24 or 32 bytes in length");
 }
 
 encryption::AesEncryptor* InternalFileEncryptor::GetMetaAesEncryptor(
