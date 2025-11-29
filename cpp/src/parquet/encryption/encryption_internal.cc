@@ -30,6 +30,7 @@
 #include <string>
 #include <vector>
 
+#include "parquet/encryption/encryption.h"
 #include "parquet/encryption/openssl_internal.h"
 #include "parquet/exception.h"
 
@@ -45,12 +46,12 @@ constexpr int32_t kBufferSizeLength = 4;
 
 #define ENCRYPT_INIT(CTX, ALG)                                        \
   if (1 != EVP_EncryptInit_ex(CTX, ALG, nullptr, nullptr, nullptr)) { \
-    throw ParquetException("Couldn't init ALG encryption");           \
+    throw EncryptionAlgorithmNotSupportedException("Couldn't init encryption algorithm"); \
   }
 
 #define DECRYPT_INIT(CTX, ALG)                                        \
   if (1 != EVP_DecryptInit_ex(CTX, ALG, nullptr, nullptr, nullptr)) { \
-    throw ParquetException("Couldn't init ALG decryption");           \
+    throw EncryptionAlgorithmNotSupportedException("Couldn't init decryption algorithm"); \
   }
 
 class AesCryptoContext {
@@ -65,12 +66,12 @@ class AesCryptoContext {
     if (ParquetCipher::AES_GCM_V1 != alg_id && ParquetCipher::AES_GCM_CTR_V1 != alg_id) {
       std::stringstream ss;
       ss << "Crypto algorithm " << alg_id << " is not supported";
-      throw ParquetException(ss.str());
+      throw EncryptionAlgorithmNotSupportedException(ss.str());
     }
     if (16 != key_len && 24 != key_len && 32 != key_len) {
       std::stringstream ss;
       ss << "Wrong key length: " << key_len;
-      throw ParquetException(ss.str());
+      throw EncryptionInvalidParameterException(ss.str());
     }
 
     if (metadata || (ParquetCipher::AES_GCM_V1 == alg_id)) {
@@ -93,7 +94,7 @@ class AesCryptoContext {
   static CipherContext NewCipherContext() {
     auto ctx = CipherContext(EVP_CIPHER_CTX_new(), DeleteCipherContext);
     if (!ctx) {
-      throw ParquetException("Couldn't init cipher context");
+      throw EncryptionNotInitializedException("Couldn't init cipher context");
     }
     return ctx;
   }
@@ -120,13 +121,13 @@ class AesEncryptor::AesEncryptorImpl : public AesCryptoContext {
     if (plaintext_len < 0) {
       std::stringstream ss;
       ss << "Negative plaintext length " << plaintext_len;
-      throw ParquetException(ss.str());
+      throw EncryptionInvalidParameterException(ss.str());
     } else if (plaintext_len >
                std::numeric_limits<int32_t>::max() - ciphertext_size_delta_) {
       std::stringstream ss;
       ss << "Plaintext length " << plaintext_len << " plus ciphertext size delta "
          << ciphertext_size_delta_ << " overflows int32";
-      throw ParquetException(ss.str());
+      throw EncryptionInvalidParameterException(ss.str());
     }
 
     return static_cast<int32_t>(plaintext_len + ciphertext_size_delta_);
@@ -179,18 +180,18 @@ int32_t AesEncryptor::AesEncryptorImpl::SignedFooterEncrypt(
   if (static_cast<size_t>(key_length_) != key.size()) {
     std::stringstream ss;
     ss << "Wrong key length " << key.size() << ". Should be " << key_length_;
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidParameterException(ss.str());
   }
 
   if (encrypted_footer.size() != footer.size() + ciphertext_size_delta_) {
     std::stringstream ss;
     ss << "Encrypted footer buffer length " << encrypted_footer.size()
        << " does not match expected length " << (footer.size() + ciphertext_size_delta_);
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidParameterException(ss.str());
   }
 
   if (kGcmMode != aes_mode_) {
-    throw ParquetException("Must use AES GCM (metadata) encryptor");
+    throw EncryptionInvalidParameterException("Must use AES GCM (metadata) encryptor");
   }
 
   return GcmEncrypt(footer, key, nonce, aad, encrypted_footer);
@@ -203,7 +204,7 @@ int32_t AesEncryptor::AesEncryptorImpl::Encrypt(span<const uint8_t> plaintext,
   if (static_cast<size_t>(key_length_) != key.size()) {
     std::stringstream ss;
     ss << "Wrong key length " << key.size() << ". Should be " << key_length_;
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidKeyException(ss.str());
   }
 
   if (ciphertext.size() != plaintext.size() + ciphertext_size_delta_) {
@@ -211,7 +212,7 @@ int32_t AesEncryptor::AesEncryptorImpl::Encrypt(span<const uint8_t> plaintext,
     ss << "Ciphertext buffer length " << ciphertext.size()
        << " does not match expected length "
        << (plaintext.size() + ciphertext_size_delta_);
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidParameterException(ss.str());
   }
 
   std::array<uint8_t, kNonceLength> nonce{};
@@ -238,37 +239,37 @@ int32_t AesEncryptor::AesEncryptorImpl::GcmEncrypt(span<const uint8_t> plaintext
   if (nonce.size() != static_cast<size_t>(kNonceLength)) {
     std::stringstream ss;
     ss << "Invalid nonce size " << nonce.size() << ", expected " << kNonceLength;
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidParameterException(ss.str());
   }
 
   auto ctx = MakeCipherContext();
 
   // Setting key and IV (nonce)
   if (1 != EVP_EncryptInit_ex(ctx.get(), nullptr, nullptr, key.data(), nonce.data())) {
-    throw ParquetException("Couldn't set key and nonce");
+    throw EncryptionInternalErrorException("Couldn't set key and nonce");
   }
 
   // Setting additional authenticated data
   if (aad.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
     std::stringstream ss;
     ss << "AAD size " << aad.size() << " overflows int";
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidParameterException(ss.str());
   }
   if ((!aad.empty()) && (1 != EVP_EncryptUpdate(ctx.get(), nullptr, &len, aad.data(),
                                                 static_cast<int>(aad.size())))) {
-    throw ParquetException("Couldn't set AAD");
+    throw EncryptionInternalErrorException("Couldn't set AAD");
   }
 
   // Encryption
   if (plaintext.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
     std::stringstream ss;
     ss << "Plaintext size " << plaintext.size() << " overflows int";
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidParameterException(ss.str());
   }
   if (1 != EVP_EncryptUpdate(
                ctx.get(), ciphertext.data() + length_buffer_length_ + kNonceLength, &len,
                plaintext.data(), static_cast<int>(plaintext.size()))) {
-    throw ParquetException("Failed encryption update");
+    throw EncryptionInternalErrorException("Failed encryption update");
   }
 
   ciphertext_len = len;
@@ -277,7 +278,7 @@ int32_t AesEncryptor::AesEncryptorImpl::GcmEncrypt(span<const uint8_t> plaintext
   if (1 != EVP_EncryptFinal_ex(
                ctx.get(), ciphertext.data() + length_buffer_length_ + kNonceLength + len,
                &len)) {
-    throw ParquetException("Failed encryption finalization");
+    throw EncryptionInternalErrorException("Failed encryption finalization");
   }
 
   ciphertext_len += len;
@@ -285,7 +286,7 @@ int32_t AesEncryptor::AesEncryptorImpl::GcmEncrypt(span<const uint8_t> plaintext
   // Getting the tag
   if (1 !=
       EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_GCM_GET_TAG, kGcmTagLength, tag.data())) {
-    throw ParquetException("Couldn't get AES-GCM tag");
+    throw EncryptionInternalErrorException("Couldn't get AES-GCM tag");
   }
 
   // Copying the buffer size, nonce and tag to ciphertext
@@ -314,7 +315,7 @@ int32_t AesEncryptor::AesEncryptorImpl::CtrEncrypt(span<const uint8_t> plaintext
   if (nonce.size() != static_cast<size_t>(kNonceLength)) {
     std::stringstream ss;
     ss << "Invalid nonce size " << nonce.size() << ", expected " << kNonceLength;
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidParameterException(ss.str());
   }
 
   // Parquet CTR IVs are comprised of a 12-byte nonce and a 4-byte initial
@@ -329,19 +330,19 @@ int32_t AesEncryptor::AesEncryptorImpl::CtrEncrypt(span<const uint8_t> plaintext
 
   // Setting key and IV
   if (1 != EVP_EncryptInit_ex(ctx.get(), nullptr, nullptr, key.data(), iv.data())) {
-    throw ParquetException("Couldn't set key and IV");
+    throw EncryptionInternalErrorException("Couldn't set key and IV");
   }
 
   // Encryption
   if (plaintext.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
     std::stringstream ss;
     ss << "Plaintext size " << plaintext.size() << " overflows int";
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidParameterException(ss.str());
   }
   if (1 != EVP_EncryptUpdate(
                ctx.get(), ciphertext.data() + length_buffer_length_ + kNonceLength, &len,
                plaintext.data(), static_cast<int>(plaintext.size()))) {
-    throw ParquetException("Failed encryption update");
+    throw EncryptionInternalErrorException("Failed encryption update");
   }
 
   ciphertext_len = len;
@@ -350,7 +351,7 @@ int32_t AesEncryptor::AesEncryptorImpl::CtrEncrypt(span<const uint8_t> plaintext
   if (1 != EVP_EncryptFinal_ex(
                ctx.get(), ciphertext.data() + length_buffer_length_ + kNonceLength + len,
                &len)) {
-    throw ParquetException("Failed encryption finalization");
+    throw EncryptionInternalErrorException("Failed encryption finalization");
   }
 
   ciphertext_len += len;
@@ -406,7 +407,7 @@ class AesDecryptor::AesDecryptorImpl : AesCryptoContext {
       std::stringstream ss;
       ss << "Ciphertext length " << ciphertext_len << " is invalid, expected at least "
          << ciphertext_size_delta_;
-      throw ParquetException(ss.str());
+      throw EncryptionInvalidDataException(ss.str());
     }
     return ciphertext_len - ciphertext_size_delta_;
   }
@@ -415,13 +416,13 @@ class AesDecryptor::AesDecryptorImpl : AesCryptoContext {
     if (plaintext_len < 0) {
       std::stringstream ss;
       ss << "Negative plaintext length " << plaintext_len;
-      throw ParquetException(ss.str());
+      throw EncryptionInvalidParameterException(ss.str());
     } else if (plaintext_len >
                std::numeric_limits<int32_t>::max() - ciphertext_size_delta_) {
       std::stringstream ss;
       ss << "Plaintext length " << plaintext_len << " plus ciphertext size delta "
          << ciphertext_size_delta_ << " overflows int32";
-      throw ParquetException(ss.str());
+      throw EncryptionInvalidParameterException(ss.str());
     }
     return plaintext_len + ciphertext_size_delta_;
   }
@@ -506,12 +507,12 @@ int32_t AesDecryptor::AesDecryptorImpl::GetCiphertextLength(
   if (length_buffer_length_ > 0) {
     // Note: length_buffer_length_ must be either 0 or kBufferSizeLength
     if (ciphertext.size() < static_cast<size_t>(kBufferSizeLength)) {
-      std::stringstream ss;
-      ss << "Ciphertext buffer length " << ciphertext.size()
-         << " is insufficient to read the ciphertext length."
-         << " At least " << kBufferSizeLength << " bytes are required.";
-      throw ParquetException(ss.str());
-    }
+    std::stringstream ss;
+    ss << "Ciphertext buffer length " << ciphertext.size()
+       << " is insufficient to read the ciphertext length."
+       << " At least " << kBufferSizeLength << " bytes are required.";
+    throw EncryptionInvalidDataException(ss.str());
+  }
 
     // Extract ciphertext length
     uint32_t written_ciphertext_len = (static_cast<uint32_t>(ciphertext[3]) << 24) |
@@ -520,29 +521,29 @@ int32_t AesDecryptor::AesDecryptorImpl::GetCiphertextLength(
                                       (static_cast<uint32_t>(ciphertext[0]));
 
     if (written_ciphertext_len >
-        static_cast<uint32_t>(std::numeric_limits<int32_t>::max() -
-                              length_buffer_length_)) {
-      std::stringstream ss;
-      ss << "Written ciphertext length " << written_ciphertext_len
-         << " plus length buffer length " << length_buffer_length_ << " overflows int32";
-      throw ParquetException(ss.str());
-    } else if (ciphertext.size() <
-               static_cast<size_t>(written_ciphertext_len) + length_buffer_length_) {
-      std::stringstream ss;
-      ss << "Serialized ciphertext length "
-         << (written_ciphertext_len + length_buffer_length_)
-         << " is greater than the provided ciphertext buffer length "
-         << ciphertext.size();
-      throw ParquetException(ss.str());
-    }
+      static_cast<uint32_t>(std::numeric_limits<int32_t>::max() -
+                            length_buffer_length_)) {
+    std::stringstream ss;
+    ss << "Written ciphertext length " << written_ciphertext_len
+       << " plus length buffer length " << length_buffer_length_ << " overflows int32";
+    throw EncryptionInvalidDataException(ss.str());
+  } else if (ciphertext.size() <
+             static_cast<size_t>(written_ciphertext_len) + length_buffer_length_) {
+    std::stringstream ss;
+    ss << "Serialized ciphertext length "
+       << (written_ciphertext_len + length_buffer_length_)
+       << " is greater than the provided ciphertext buffer length "
+       << ciphertext.size();
+    throw EncryptionInvalidDataException(ss.str());
+  }
 
     return static_cast<int32_t>(written_ciphertext_len) + length_buffer_length_;
   } else {
     if (ciphertext.size() > static_cast<size_t>(std::numeric_limits<int32_t>::max())) {
-      std::stringstream ss;
-      ss << "Ciphertext buffer length " << ciphertext.size() << " overflows int32";
-      throw ParquetException(ss.str());
-    }
+    std::stringstream ss;
+    ss << "Ciphertext buffer length " << ciphertext.size() << " overflows int32";
+    throw EncryptionInvalidDataException(ss.str());
+  }
     return static_cast<int32_t>(ciphertext.size());
   }
 }
@@ -563,14 +564,14 @@ int32_t AesDecryptor::AesDecryptorImpl::GcmDecrypt(span<const uint8_t> ciphertex
     std::stringstream ss;
     ss << "Plaintext buffer length " << plaintext.size() << " is insufficient "
        << "for ciphertext length " << ciphertext_len;
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidParameterException(ss.str());
   }
 
   if (ciphertext_len < length_buffer_length_ + kNonceLength + kGcmTagLength) {
     std::stringstream ss;
     ss << "Invalid ciphertext length " << ciphertext_len << ". Expected at least "
        << length_buffer_length_ + kNonceLength + kGcmTagLength << "\n";
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidDataException(ss.str());
   }
 
   // Extracting IV and tag
@@ -583,18 +584,18 @@ int32_t AesDecryptor::AesDecryptorImpl::GcmDecrypt(span<const uint8_t> ciphertex
 
   // Setting key and IV
   if (1 != EVP_DecryptInit_ex(ctx.get(), nullptr, nullptr, key.data(), nonce.data())) {
-    throw ParquetException("Couldn't set key and IV");
+    throw EncryptionInternalErrorException("Couldn't set key and IV");
   }
 
   // Setting additional authenticated data
   if (aad.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
     std::stringstream ss;
     ss << "AAD size " << aad.size() << " overflows int";
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidParameterException(ss.str());
   }
   if ((!aad.empty()) && (1 != EVP_DecryptUpdate(ctx.get(), nullptr, &len, aad.data(),
                                                 static_cast<int>(aad.size())))) {
-    throw ParquetException("Couldn't set AAD");
+    throw EncryptionInternalErrorException("Couldn't set AAD");
   }
 
   // Decryption
@@ -603,19 +604,19 @@ int32_t AesDecryptor::AesDecryptorImpl::GcmDecrypt(span<const uint8_t> ciphertex
   if (!EVP_DecryptUpdate(ctx.get(), plaintext.data(), &len,
                          ciphertext.data() + length_buffer_length_ + kNonceLength,
                          decryption_length)) {
-    throw ParquetException("Failed decryption update");
+    throw EncryptionInternalErrorException("Failed decryption update");
   }
 
   plaintext_len = len;
 
   // Checking the tag (authentication)
   if (!EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_GCM_SET_TAG, kGcmTagLength, tag.data())) {
-    throw ParquetException("Failed authentication");
+    throw EncryptionCorruptedDataException("Failed authentication - data corrupted or key invalid");
   }
 
   // Finalization
   if (1 != EVP_DecryptFinal_ex(ctx.get(), plaintext.data() + len, &len)) {
-    throw ParquetException("Failed decryption finalization");
+    throw EncryptionInternalErrorException("Failed decryption finalization");
   }
 
   plaintext_len += len;
@@ -636,14 +637,14 @@ int32_t AesDecryptor::AesDecryptorImpl::CtrDecrypt(span<const uint8_t> ciphertex
     std::stringstream ss;
     ss << "Plaintext buffer length " << plaintext.size() << " is insufficient "
        << "for ciphertext length " << ciphertext_len;
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidParameterException(ss.str());
   }
 
   if (ciphertext_len < length_buffer_length_ + kNonceLength) {
     std::stringstream ss;
     ss << "Invalid ciphertext length " << ciphertext_len << ". Expected at least "
        << length_buffer_length_ + kNonceLength << "\n";
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidDataException(ss.str());
   }
 
   // Extracting nonce
@@ -659,7 +660,7 @@ int32_t AesDecryptor::AesDecryptorImpl::CtrDecrypt(span<const uint8_t> ciphertex
 
   // Setting key and IV
   if (1 != EVP_DecryptInit_ex(ctx.get(), nullptr, nullptr, key.data(), iv.data())) {
-    throw ParquetException("Couldn't set key and IV");
+    throw EncryptionInternalErrorException("Couldn't set key and IV");
   }
 
   // Decryption
@@ -667,14 +668,14 @@ int32_t AesDecryptor::AesDecryptorImpl::CtrDecrypt(span<const uint8_t> ciphertex
   if (!EVP_DecryptUpdate(ctx.get(), plaintext.data(), &len,
                          ciphertext.data() + length_buffer_length_ + kNonceLength,
                          decryption_length)) {
-    throw ParquetException("Failed decryption update");
+    throw EncryptionInternalErrorException("Failed decryption update");
   }
 
   plaintext_len = len;
 
   // Finalization
   if (1 != EVP_DecryptFinal_ex(ctx.get(), plaintext.data() + len, &len)) {
-    throw ParquetException("Failed decryption finalization");
+    throw EncryptionInternalErrorException("Failed decryption finalization");
   }
 
   plaintext_len += len;
@@ -688,7 +689,7 @@ int32_t AesDecryptor::AesDecryptorImpl::Decrypt(span<const uint8_t> ciphertext,
   if (static_cast<size_t>(key_length_) != key.size()) {
     std::stringstream ss;
     ss << "Wrong key length " << key.size() << ". Should be " << key_length_;
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidKeyException(ss.str());
   }
 
   if (kGcmMode == aes_mode_) {
@@ -709,7 +710,7 @@ static std::string ShortToBytesLe(int16_t input) {
 
 static void CheckPageOrdinal(int32_t page_ordinal) {
   if (ARROW_PREDICT_FALSE(page_ordinal > std::numeric_limits<int16_t>::max())) {
-    throw ParquetException("Encrypted Parquet files can't have more than " +
+    throw EncryptionInvalidParameterException("Encrypted Parquet files can't have more than " +
                            std::to_string(std::numeric_limits<int16_t>::max()) +
                            " pages per chunk: got " + std::to_string(page_ordinal));
   }
@@ -761,7 +762,7 @@ void RandBytes(unsigned char* buf, size_t num) {
   if (num > static_cast<size_t>(std::numeric_limits<int>::max())) {
     std::stringstream ss;
     ss << "Length " << num << " for RandBytes overflows int";
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidParameterException(ss.str());
   }
   openssl::EnsureInitialized();
   int status = RAND_bytes(buf, static_cast<int>(num));
@@ -771,7 +772,7 @@ void RandBytes(unsigned char* buf, size_t num) {
     ERR_error_string_n(error_code, buffer, sizeof(buffer));
     std::stringstream ss;
     ss << "Failed to generate random bytes: " << buffer;
-    throw ParquetException(ss.str());
+    throw EncryptionInternalErrorException(ss.str());
   }
 }
 

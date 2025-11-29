@@ -75,7 +75,7 @@ SecureString FileKeyUnwrapper::GetKey(const std::string& key_metadata_bytes) {
   if (!::arrow::util::ValidateUTF8(
           reinterpret_cast<const uint8_t*>(key_metadata_bytes.data()),
           key_metadata_bytes.size())) {
-    throw ParquetException("key metadata should be in UTF8 encoding");
+    throw EncryptionInvalidDataException("key metadata should be in UTF8 encoding");
   }
   KeyMetadata key_metadata = KeyMetadata::Parse(key_metadata_bytes);
 
@@ -92,7 +92,7 @@ SecureString FileKeyUnwrapper::GetKey(const std::string& key_metadata_bytes) {
     std::string key_id_in_file = key_metadata.key_reference();
     std::string key_material_string = key_material_store_->GetKeyMaterial(key_id_in_file);
     if (key_material_string.empty()) {
-      throw ParquetException("Could not find key material with ID '" + key_id_in_file +
+      throw EncryptionMetadataException("Could not find key material with ID '" + key_id_in_file +
                              "' in external key material file");
     }
     key_material = KeyMaterial::Parse(key_material_string);
@@ -135,7 +135,7 @@ std::shared_ptr<KmsClient> FileKeyUnwrapper::GetKmsClientFromConfigOrKeyMaterial
   if (kms_instance_id.empty()) {
     kms_instance_id = key_material.kms_instance_id();
     if (kms_instance_id.empty()) {
-      throw ParquetException(
+      throw EncryptionInvalidParameterException(
           "KMS instance ID is missing both in both kms connection configuration and file "
           "key material");
     }
@@ -145,8 +145,8 @@ std::shared_ptr<KmsClient> FileKeyUnwrapper::GetKmsClientFromConfigOrKeyMaterial
   if (kms_instance_url.empty()) {
     kms_instance_url = key_material.kms_instance_url();
     if (kms_instance_url.empty()) {
-      throw ParquetException(
-          "KMS instance ID is missing both in both kms connection configuration and file "
+      throw EncryptionInvalidParameterException(
+          "KMS instance URL is missing both in both kms connection configuration and file "
           "key material");
     }
   }

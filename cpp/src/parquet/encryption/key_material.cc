@@ -61,7 +61,7 @@ KeyMaterial KeyMaterial::Parse(const std::string& key_material_string) {
   ObjectParser json_parser;
   ::arrow::Status status = json_parser.Parse(key_material_string);
   if (!status.ok()) {
-    throw ParquetException("Failed to parse key material " + key_material_string);
+    throw EncryptionInvalidDataException("Failed to parse key material " + key_material_string);
   }
 
   // External key material - extract "key material type", and make sure it is supported
@@ -69,7 +69,7 @@ KeyMaterial KeyMaterial::Parse(const std::string& key_material_string) {
   PARQUET_ASSIGN_OR_THROW(key_material_type,
                           json_parser.GetString(kKeyMaterialTypeField));
   if (kKeyMaterialType1 != key_material_type) {
-    throw ParquetException("Wrong key material type: " + key_material_type + " vs " +
+    throw EncryptionInvalidDataException("Wrong key material type: " + key_material_type + " vs " +
                            kKeyMaterialType1);
   }
   // Parse other fields (common to internal and external key material)

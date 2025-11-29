@@ -49,6 +49,11 @@ class TestOnlyLocalWrapInMemoryKms : public LocalWrapKmsClient {
 // implementation.
 class TestOnlyInServerWrapKms : public KmsClient {
  public:
+  // Constructor that allows setting timeout
+  explicit TestOnlyInServerWrapKms(int timeout_ms = 0) {
+    SetTimeout(timeout_ms);
+  }
+ public:
   static void InitializeMasterKeys(
       const std::unordered_map<std::string, ::arrow::util::SecureString>&
           master_keys_map);

@@ -41,10 +41,10 @@ std::shared_ptr<FileEncryptionProperties> CryptoFactory::GetFileEncryptionProper
     const EncryptionConfiguration& encryption_config, const std::string& file_path,
     const std::shared_ptr<::arrow::fs::FileSystem>& file_system) {
   if (!encryption_config.uniform_encryption && encryption_config.column_keys.empty()) {
-    throw ParquetException("Either column_keys or uniform_encryption must be set");
+    throw EncryptionInvalidParameterException("Either column_keys or uniform_encryption must be set");
   } else if (encryption_config.uniform_encryption &&
              !encryption_config.column_keys.empty()) {
-    throw ParquetException("Cannot set both column_keys and uniform_encryption");
+    throw EncryptionInvalidParameterException("Cannot set both column_keys and uniform_encryption");
   }
   const std::string& footer_key_id = encryption_config.footer_key;
   const std::string& column_key_str = encryption_config.column_keys;
@@ -55,10 +55,10 @@ std::shared_ptr<FileEncryptionProperties> CryptoFactory::GetFileEncryptionProper
       key_material_store =
           FileSystemKeyMaterialStore::Make(file_path, file_system, false);
     } catch (ParquetException& e) {
-      std::stringstream ss;
-      ss << "Failed to get key material store.\n" << e.what() << "\n";
-      throw ParquetException(ss.str());
-    }
+    std::stringstream ss;
+    ss << "Failed to get key material store.\n" << e.what() << "\n";
+    throw EncryptionMetadataException(ss.str());
+  }
   }
 
   FileKeyWrapper key_wrapper(key_toolkit_.get(), kms_connection_config,
@@ -69,7 +69,7 @@ std::shared_ptr<FileEncryptionProperties> CryptoFactory::GetFileEncryptionProper
   if (!internal::ValidateKeyLength(dek_length_bits)) {
     std::ostringstream ss;
     ss << "Wrong data key length : " << dek_length_bits;
-    throw ParquetException(ss.str());
+    throw EncryptionInvalidKeyException(ss.str());
   }
 
   int dek_length = dek_length_bits / 8;
@@ -120,19 +120,19 @@ ColumnPathToEncryptionPropertiesMap CryptoFactory::GetColumnEncryptionProperties
       std::ostringstream message;
       message << "Incorrect key to columns mapping in column keys property"
               << ": [" << cur_key_to_columns << "]";
-      throw ParquetException(message.str());
+      throw EncryptionInvalidParameterException(message.str());
     }
 
     std::string column_key_id = ::arrow::internal::TrimString(std::string(parts[0]));
     if (column_key_id.empty()) {
-      throw ParquetException("Empty key name in column keys property.");
+      throw EncryptionInvalidParameterException("Empty key name in column keys property.");
     }
 
     std::string column_names_str = ::arrow::internal::TrimString(std::string(parts[1]));
     std::vector<::std::string_view> column_names =
         ::arrow::internal::SplitString(column_names_str, ',');
     if (0 == column_names.size()) {
-      throw ParquetException("No columns to encrypt defined for key: " + column_key_id);
+      throw EncryptionInvalidParameterException("No columns to encrypt defined for key: " + column_key_id);
     }
 
     for (size_t j = 0; j < column_names.size(); ++j) {
@@ -141,11 +141,11 @@ ColumnPathToEncryptionPropertiesMap CryptoFactory::GetColumnEncryptionProperties
       if (column_name.empty()) {
         std::ostringstream message;
         message << "Empty column name in column keys property for key: " << column_key_id;
-        throw ParquetException(message.str());
+        throw EncryptionInvalidParameterException(message.str());
       }
 
       if (encrypted_columns.find(column_name) != encrypted_columns.end()) {
-        throw ParquetException("Multiple keys defined for the same column: " +
+        throw EncryptionInvalidParameterException("Multiple keys defined for the same column: " +
                                column_name);
       }
 
@@ -164,7 +164,7 @@ ColumnPathToEncryptionPropertiesMap CryptoFactory::GetColumnEncryptionProperties
     }
   }
   if (encrypted_columns.empty()) {
-    throw ParquetException("No column keys configured in column keys property.");
+    throw EncryptionInvalidParameterException("No column keys configured in column keys property.");
   }
 
   return encrypted_columns;

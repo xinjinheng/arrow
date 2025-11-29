@@ -42,14 +42,7 @@ FileSystemKeyMaterialStore::FileSystemKeyMaterialStore(
 std::shared_ptr<FileSystemKeyMaterialStore> FileSystemKeyMaterialStore::Make(
     std::string parquet_file_path, std::shared_ptr<::arrow::fs::FileSystem> file_system,
     bool use_tmp_prefix) {
-  if (parquet_file_path.empty()) {
-    throw ParquetException(
-        "The Parquet file path must be specified when using external key material");
-  }
-  if (file_system == nullptr) {
-    throw ParquetException(
-        "A file system must be specified when using external key material");
-  }
+  if (parquet_file_path.empty()) { throw EncryptionInvalidParameterException("The Parquet file path must be specified when using external key material"); } if (file_system == nullptr) { throw EncryptionInvalidParameterException("A file system must be specified when using external key material"); }
 
   ::arrow::fs::FileInfo file_info(std::move(parquet_file_path));
   std::stringstream key_material_file_name;
@@ -104,7 +97,7 @@ void FileSystemKeyMaterialStore::RemoveMaterial() {
     std::stringstream ss;
     ss << "Failed to delete key material file '" << key_material_file_path_
        << "': " << status;
-    throw ParquetException(ss.str());
+    throw EncryptionMetadataException(ss.str());
   }
 }
 
@@ -126,8 +119,7 @@ void FileSystemKeyMaterialStore::MoveMaterialTo(
   auto target_key_file_store =
       std::dynamic_pointer_cast<FileSystemKeyMaterialStore>(target_key_store);
   if (target_key_file_store == nullptr) {
-    throw ParquetException(
-        "Cannot move key material to a store that is not a FileSystemKeyMaterialStore");
+    throw EncryptionInvalidParameterException("Cannot move key material to a store that is not a FileSystemKeyMaterialStore");
   }
   std::string target_key_material_file = target_key_file_store->GetStorageFilePath();
   auto status = file_system_->Move(key_material_file_path_, target_key_material_file);
@@ -135,7 +127,7 @@ void FileSystemKeyMaterialStore::MoveMaterialTo(
     std::stringstream ss;
     ss << "Failed to move key material file '" << key_material_file_path_ << "' to '"
        << target_key_material_file << "': " << status;
-    throw ParquetException(ss.str());
+    throw EncryptionMetadataException(ss.str());
   }
 }
 

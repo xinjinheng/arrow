@@ -70,7 +70,7 @@ ColumnEncryptionProperties::Builder* ColumnEncryptionProperties::Builder::key_id
   ::arrow::util::InitializeUTF8();
   const uint8_t* data = reinterpret_cast<const uint8_t*>(key_id.c_str());
   if (!::arrow::util::ValidateUTF8(data, key_id.size())) {
-    throw ParquetException("key id should be in UTF8 encoding");
+    throw EncryptionInvalidParameterException("key id should be in UTF8 encoding");
   }
 
   DCHECK(!key_id.empty());
@@ -83,7 +83,7 @@ FileDecryptionProperties::Builder* FileDecryptionProperties::Builder::column_key
   if (column_decryption_properties.size() == 0) return this;
 
   if (column_decryption_properties_.size() != 0)
-    throw ParquetException("Column properties already set");
+    throw EncryptionInvalidParameterException("Column properties already set");
 
   column_decryption_properties_ = std::move(column_decryption_properties);
   return this;
@@ -155,7 +155,7 @@ FileEncryptionProperties::Builder* FileEncryptionProperties::Builder::encrypted_
   if (encrypted_columns.size() == 0) return this;
 
   if (encrypted_columns_.size() != 0)
-    throw ParquetException("Column properties already set");
+    throw EncryptionInvalidParameterException("Column properties already set");
 
   encrypted_columns_ = std::move(encrypted_columns);
   return this;
@@ -252,7 +252,7 @@ FileEncryptionProperties::Builder* FileEncryptionProperties::Builder::footer_key
   ::arrow::util::InitializeUTF8();
   const uint8_t* data = reinterpret_cast<const uint8_t*>(key_id.c_str());
   if (!::arrow::util::ValidateUTF8(data, key_id.size())) {
-    throw ParquetException("footer key id should be in UTF8 encoding");
+    throw EncryptionInvalidParameterException("footer key id should be in UTF8 encoding");
   }
 
   if (key_id.empty()) {
